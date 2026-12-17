@@ -2,7 +2,7 @@
   "name": "Discourse Chat App",
   "title": "Discourse Chat App",
   "id": "org.discourse.dev.chat.tinyjs.poc",
-  "version": "0.2.15",
+  "version": "0.2.16",
   "updates": {
     "feedURL": "https://pmusaraj.github.io/discourse-chat-app-wrapper/appcast.xml",
     "publicKey": "5OjdJmZaMhkkX8LjDCfgw4pKrcfT1whEboxO8NiI3Uo=",

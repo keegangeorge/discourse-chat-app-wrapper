@@ -36,14 +36,41 @@
     });
   }
 
+  const cardContainers = "#main-outlet, #d-menu-portals, .modal-container, .chat-drawer-outlet";
+  function isCardTrigger(event, anchor, destination) {
+    if (
+      event.type !== "click" ||
+      event.button !== 0 ||
+      event.metaKey ||
+      event.ctrlKey ||
+      event.shiftKey ||
+      event.altKey ||
+      anchor.getAttribute?.("target") === "_blank"
+    ) {
+      return false;
+    }
+    const target = new URL(destination);
+    if (target.origin !== location.origin || authPath.test(target.pathname)) return false;
+    if (anchor.closest?.(".card-content") || !anchor.closest?.(cardContainers)) return false;
+    const cardTarget = anchor.closest?.("[data-user-card], [data-group-card]");
+    if (cardTarget?.getAttribute?.("data-user-card") || cardTarget?.getAttribute?.("data-group-card")) {
+      return true;
+    }
+    return Boolean(anchor.matches?.("a.mention, a.mention-group"));
+  }
+
   function interceptLink(event) {
     if (!window.tiny || tiny.win.id !== "main" || event.button > 1 || !/^\/chat(?:\/|$)/.test(location.pathname)) return;
     const anchor = event.composedPath().find((node) => node.matches?.("a[href]"));
     if (!anchor || anchor.hasAttribute("download")) return;
     const destination = browserDestination(anchor.href);
     if (!destination) return;
+    if (isCardTrigger(event, anchor, destination)) return;
     event.preventDefault();
     event.stopImmediatePropagation();
+    if (anchor.closest?.(".card-content")) {
+      window.Discourse?.__container__?.lookup("service:app-events")?.trigger?.("card:close");
+    }
     openBrowser(destination);
   }
   window.addEventListener("click", interceptLink, true);

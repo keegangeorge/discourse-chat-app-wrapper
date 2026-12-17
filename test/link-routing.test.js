@@ -132,3 +132,221 @@ test("layout MutationObserver ignores high-frequency chat message and composer m
   bodyObserver([{ target: { closest: () => ({}) } }]);
   assert.equal(scheduled16.length, 1);
 });
+
+test("card-trigger clicks stay in chat while modifier clicks and card-content links open externally", async () => {
+  const listeners = {};
+  const calls = [];
+  const triggeredEvents = [];
+  const window = {
+    addEventListener: (name, handler) => { listeners[name] = handler; },
+    Discourse: {
+      __container__: {
+        lookup(name) {
+          if (name === "service:app-events") {
+            return { trigger: (eventName) => triggeredEvents.push(eventName) };
+          }
+          return null;
+        },
+      },
+    },
+  };
+  window.top = window;
+  window.tiny = {
+    win: { id: "main" },
+    api: {
+      call: async (name, payload) => {
+        if (name !== "siteContext") calls.push({ name, ...payload });
+      },
+    },
+  };
+  const context = vm.createContext({
+    window,
+    tiny: window.tiny,
+    URL,
+    console,
+    MutationObserver: class { observe() {} },
+    location: {
+      protocol: "https:",
+      origin: "https://dev.discourse.org",
+      href: "https://dev.discourse.org/chat/c/general/1",
+      pathname: "/chat/c/general/1",
+    },
+    document: { createElement: () => ({}), readyState: "loading", addEventListener() {} },
+  });
+  const source = readFileSync(new URL("../src/inject.js", import.meta.url), "utf8");
+  await vm.runInContext(source, context);
+
+  function matchesSingle(node, selector) {
+    if (selector === "a[href]") return node.tag === "a" && node.attrs.href !== undefined;
+    if (selector.startsWith("#")) return node.id === selector.slice(1);
+    if (selector.startsWith(".")) return node.classes.includes(selector.slice(1));
+    if (selector.startsWith("[") && selector.endsWith("]")) {
+      return node.attrs[selector.slice(1, -1)] !== undefined;
+    }
+    if (selector.startsWith("a.")) return node.tag === "a" && node.classes.includes(selector.slice(2));
+    return false;
+  }
+
+  function makeNode({ tag = "div", id = "", classes = [], attrs = {}, parent = null } = {}) {
+    const node = {
+      tag,
+      id,
+      classes,
+      attrs,
+      href: attrs.href,
+      parent,
+      hasAttribute: (name) => attrs[name] !== undefined,
+      getAttribute: (name) => (attrs[name] !== undefined ? attrs[name] : null),
+      matches: (selectorList) => selectorList.split(",").some((s) => matchesSingle(node, s.trim())),
+      closest: (selectorList) => {
+        for (let cur = node; cur; cur = cur.parent) {
+          if (cur.matches(selectorList)) return cur;
+        }
+        return null;
+      },
+    };
+    return node;
+  }
+
+  function dispatch(type, anchor, overrides = {}) {
+    let prevented = false;
+    let stopped = false;
+    listeners[type]({
+      type,
+      button: type === "auxclick" ? 1 : 0,
+      metaKey: false,
+      ctrlKey: false,
+      shiftKey: false,
+      altKey: false,
+      composedPath: () => [anchor],
+      preventDefault: () => { prevented = true; },
+      stopImmediatePropagation: () => { stopped = true; },
+      ...overrides,
+    });
+    return { prevented, stopped };
+  }
+
+  const mainOutlet = makeNode({ id: "main-outlet" });
+  const modalContainer = makeNode({ classes: ["modal-container"] });
+  const menuPortals = makeNode({ id: "d-menu-portals" });
+  const chatDrawer = makeNode({ classes: ["chat-drawer-outlet"] });
+
+  // 1. Plain primary left-click on user avatar in #main-outlet stays in chat.
+  const avatarAnchor = makeNode({
+    tag: "a",
+    attrs: { href: "https://dev.discourse.org/u/alice", "data-user-card": "alice" },
+    parent: mainOutlet,
+  });
+  assert.deepEqual(dispatch("click", avatarAnchor), { prevented: false, stopped: false });
+  assert.equal(calls.length, 0);
+
+  // 2. Group cards and mentions inside cardContainers stay in chat.
+  const groupCard = makeNode({
+    tag: "a",
+    attrs: { href: "https://dev.discourse.org/g/team", "data-group-card": "team" },
+    parent: mainOutlet,
+  });
+  const userMention = makeNode({
+    tag: "a",
+    classes: ["mention"],
+    attrs: { href: "https://dev.discourse.org/u/alice" },
+    parent: modalContainer,
+  });
+  const groupMention = makeNode({
+    tag: "a",
+    classes: ["mention-group"],
+    attrs: { href: "https://dev.discourse.org/g/team" },
+    parent: menuPortals,
+  });
+  const drawerAvatar = makeNode({
+    tag: "a",
+    attrs: { href: "https://dev.discourse.org/u/alice", "data-user-card": "alice" },
+    parent: chatDrawer,
+  });
+  for (const el of [groupCard, userMention, groupMention, drawerAvatar]) {
+    assert.deepEqual(dispatch("click", el), { prevented: false, stopped: false });
+  }
+  assert.equal(calls.length, 0);
+
+  // 3. Modifier clicks, target="_blank", and auxclick open externally.
+  for (const mod of ["metaKey", "ctrlKey", "shiftKey", "altKey"]) {
+    assert.deepEqual(dispatch("click", avatarAnchor, { [mod]: true }), { prevented: true, stopped: true });
+  }
+  const blankTargetAvatar = makeNode({
+    tag: "a",
+    attrs: { href: "https://dev.discourse.org/u/alice", "data-user-card": "alice", target: "_blank" },
+    parent: mainOutlet,
+  });
+  assert.deepEqual(dispatch("click", blankTargetAvatar), { prevented: true, stopped: true });
+  assert.deepEqual(dispatch("auxclick", avatarAnchor), { prevented: true, stopped: true });
+  assert.equal(calls.length, 6);
+  assert.ok(calls.every((c) => c.name === "openBrowser" && c.url === "https://dev.discourse.org/u/alice"));
+
+  // 4. Links inside an open .card-content open externally and close the card.
+  calls.length = 0;
+  const cardContent = makeNode({ classes: ["card-content"], parent: menuPortals });
+  const profileLink = makeNode({
+    tag: "a",
+    classes: ["user-profile-link"],
+    attrs: { href: "https://dev.discourse.org/u/alice" },
+    parent: cardContent,
+  });
+  const bioMention = makeNode({
+    tag: "a",
+    classes: ["mention"],
+    attrs: { href: "https://dev.discourse.org/u/bob" },
+    parent: cardContent,
+  });
+  const nestedCardAttr = makeNode({
+    tag: "a",
+    attrs: { href: "https://dev.discourse.org/u/carol", "data-user-card": "carol" },
+    parent: cardContent,
+  });
+  for (const el of [profileLink, bioMention, nestedCardAttr]) {
+    assert.deepEqual(dispatch("click", el), { prevented: true, stopped: true });
+  }
+  assert.deepEqual(calls, [
+    { name: "openBrowser", url: "https://dev.discourse.org/u/alice" },
+    { name: "openBrowser", url: "https://dev.discourse.org/u/bob" },
+    { name: "openBrowser", url: "https://dev.discourse.org/u/carol" },
+  ]);
+  assert.deepEqual(triggeredEvents, ["card:close", "card:close", "card:close"]);
+
+  // 5. Empty card attr, outside cardContainers, external origin, and auth paths are prevented.
+  calls.length = 0;
+  triggeredEvents.length = 0;
+  const emptyCardAttr = makeNode({
+    tag: "a",
+    attrs: { href: "https://dev.discourse.org/u/alice", "data-user-card": "" },
+    parent: mainOutlet,
+  });
+  const outsideContainers = makeNode({
+    tag: "a",
+    attrs: { href: "https://dev.discourse.org/u/alice", "data-user-card": "alice" },
+    parent: makeNode({ id: "outside" }),
+  });
+  const externalOrigin = makeNode({
+    tag: "a",
+    attrs: { href: "https://example.com/u/alice", "data-user-card": "alice" },
+    parent: mainOutlet,
+  });
+  for (const el of [emptyCardAttr, outsideContainers, externalOrigin]) {
+    assert.deepEqual(dispatch("click", el), { prevented: true, stopped: true });
+  }
+  assert.deepEqual(calls, [
+    { name: "openBrowser", url: "https://dev.discourse.org/u/alice" },
+    { name: "openBrowser", url: "https://dev.discourse.org/u/alice" },
+    { name: "openBrowser", url: "https://example.com/u/alice" },
+  ]);
+  assert.equal(triggeredEvents.length, 0);
+
+  // Auth paths on same origin still trigger sessionExpired.
+  calls.length = 0;
+  const authCardLink = makeNode({
+    tag: "a",
+    attrs: { href: "https://dev.discourse.org/u/password-reset", "data-user-card": "alice" },
+    parent: mainOutlet,
+  });
+  assert.deepEqual(dispatch("click", authCardLink), { prevented: true, stopped: true });
+  assert.deepEqual(calls, [{ name: "sessionExpired" }]);
+});

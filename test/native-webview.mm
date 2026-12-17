@@ -13,6 +13,15 @@ static void *webview_get_native_handle(webview_t, int kind) {
 
 #include "../native/chat-webview.inc"
 
+@interface WKPreferences (TestFeatureInspection)
++ (NSArray *)_features;
+- (BOOL)_isEnabledForFeature:(id)feature;
+@end
+
+@protocol TestWebKitFeature
+- (NSString *)key;
+@end
+
 @interface TestUndoTarget : NSObject
 - (void)noop:(id)sender;
 @end
@@ -36,6 +45,21 @@ int main() {
                                        configuration:config];
     [window.contentView addSubview:wv];
 
+    id textRecognitionFeature = nil;
+    BOOL initialTextRecognition = NO;
+    WKPreferences *prefs = wv.configuration.preferences;
+    if ([WKPreferences respondsToSelector:@selector(_features)] &&
+        [prefs respondsToSelector:@selector(_isEnabledForFeature:)]) {
+      for (id<TestWebKitFeature> feature in [WKPreferences _features]) {
+        if ([(id)feature respondsToSelector:@selector(key)] &&
+            [feature.key isEqualToString:@"TextRecognitionInVideosEnabled"]) {
+          textRecognitionFeature = feature;
+          initialTextRecognition = [prefs _isEnabledForFeature:feature];
+          break;
+        }
+      }
+    }
+
     NSUndoManager *undo = wv.undoManager;
     if (!undo)
       undo = wv.window.undoManager;
@@ -44,6 +68,9 @@ int main() {
 
     chat_configure_webview(wv);
     assert(undo.levelsOfUndo == kChatUndoLimit);
+    if (textRecognitionFeature) {
+      assert([wv.configuration.preferences _isEnabledForFeature:textRecognitionFeature] == initialTextRecognition);
+    }
 
     TestUndoTarget *target = [[TestUndoTarget alloc] init];
     undo.groupsByEvent = NO;
