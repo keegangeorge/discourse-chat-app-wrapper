@@ -171,7 +171,7 @@
     #dev-chat-titlebar {
       position: fixed; inset: 0 0 auto; height: 40px; z-index: 10000;
       display: flex; align-items: center; justify-content: center;
-      padding: 0 90px; box-sizing: border-box; user-select: none;
+      padding: 0 90px; box-sizing: border-box; -webkit-user-select: none; user-select: none;
       font: 500 12px -apple-system, system-ui, sans-serif;
       background: var(--secondary, Canvas); color: var(--primary-medium, CanvasText);
       border-bottom: 1px solid var(--primary-low, #8883);
@@ -219,6 +219,7 @@
     html[data-dev-chat-poc] .c-navbar-container {
       min-height: var(--dev-chat-toolbar-height);
       box-sizing: border-box;
+      -webkit-user-select: none;
       user-select: none;
     }
     html[data-dev-chat-poc]:not([data-dev-chat-sidebar]) .c-navbar-container {
@@ -274,6 +275,16 @@
     titlebar.setAttribute("data-tiny-drag", "");
     titlebar.textContent = "Discourse Chat App";
     document.body.prepend(titlebar);
+    // TinyJS starts the native window drag from a mousedown inside a
+    // data-tiny-drag region, yet WebKit still runs the press's default action:
+    // the drag anchors a text selection (the titlebar's own label in chat) and a
+    // double or triple click selects the words beside the region. Cancel it for
+    // the region itself; buttons, links and fields inside keep their behaviour.
+    window.addEventListener("mousedown", (event) => {
+      if (event.button !== 0 || !event.target?.closest?.("[data-tiny-drag]")) return;
+      if (event.target.closest("button, a, input, textarea, select, [contenteditable], [data-tiny-nodrag]")) return;
+      event.preventDefault();
+    }, true);
 
     let observedSidebar;
     const measureSidebar = () => {

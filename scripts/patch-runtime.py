@@ -9,6 +9,29 @@ text = text.replace(anchor, '#include "chat-webview.inc"\n\n' + anchor + '\n  ch
 anchor = '// --- on-device AI: FoundationModels'
 assert text.count(anchor) == 1
 text = text.replace(anchor, '#include "chat-session.inc"\n\n' + anchor)
+# Window drags from data-tiny-drag regions start from the remembered press,
+# not from whichever event AppKit happens to be dispatching (chat-drag.inc).
+anchor = 'static void do_dragwin(webview_t w, void *arg) {'
+assert text.count(anchor) == 1
+text = text.replace(anchor, '#include "chat-drag.inc"\n\n' + anchor)
+anchor = '''  NSEvent *ev = [NSApp currentEvent];
+  // performWindowDragWithEvent: wants a live mouse-down. A startDrag() that
+  // reaches here from anything else (a click handler, a stray call) would
+  // raise rather than no-op, so check before handing it over.
+  bool mouse_ok = ev && (ev.type == NSEventTypeLeftMouseDown ||
+                         ev.type == NSEventTypeLeftMouseDragged);
+  if (win && mouse_ok) {
+'''
+assert text.count(anchor) == 1
+text = text.replace(anchor, '''  // The press this drag started from, or nil once the button is up (chat-drag.inc).
+  NSEvent *ev = chat_live_press(win);
+  if (win && ev) {
+''')
+# Like upstream, the press cache goes live before webview_create so no window
+# can take a click the cache has not seen.
+anchor = '  install_notif_delegate();\n'
+assert text.count(anchor) == 1
+text = text.replace(anchor, anchor + '  chat_install_mouse_down_cache();\n')
 anchor = '      } else if (line == "RELOAD") {'
 assert text.count(anchor) == 1
 text = text.replace(anchor, '''      } else if (line == "CHATHOME") {

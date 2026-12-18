@@ -42,8 +42,9 @@ The first run downloads the pinned source archive, verifies its checksum, and
 compiles the launcher. This requires Xcode (including `actool` for the app-icon
 asset catalog), Python 3, and network access. No global runtime installation is
 changed. The launcher patch
-adds backend-only Home navigation and session-cookie operations; neither is
-exposed to remote pages. This local launcher build omits TinyJS's optional AI shim.
+adds backend-only Home navigation and session-cookie operations, neither exposed
+to remote pages, and backports the TinyJS 0.66.2 fix that lets titlebar drags
+start from a trackpad. This local launcher build omits TinyJS's optional AI shim.
 
 Local builds use an available Apple Development signing identity, otherwise ad-hoc
 signing. Local builds are not notarized for distribution. The bundle identifier remains

@@ -171,6 +171,17 @@ test("opening a saved site keeps the loading overlay until navigation, and failu
   assert.equal(state.context.document.activeElement, button);
 });
 
+test("pressing the Home title bar drags the window without starting a text selection", async () => {
+  const state = picker();
+  const press = (button) => {
+    let prevented = false;
+    state.elements["title-bar"].mousedown({ button, preventDefault: () => { prevented = true; } });
+    return prevented;
+  };
+  assert.equal(press(0), true);
+  assert.equal(press(2), false);
+});
+
 test("browser approval overlay remains interactive and cancellation restores the picker", async () => {
   const state = picker();
   await state.timers[0].callback();

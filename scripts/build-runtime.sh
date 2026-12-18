@@ -5,7 +5,7 @@ cd "$(dirname "$0")/.."
 # Keep the patch reproducible rather than relying on a locally modified binary.
 sh scripts/setup-sparkle.sh
 chat_runtime_dir=.runtime/chat-patch/source
-chat_runtime_hash=$(cat native/chat-session.inc native/chat-updater.inc native/chat-webview.inc scripts/setup-sparkle.sh scripts/patch-runtime.py scripts/build-runtime.sh | shasum -a 256 | cut -d ' ' -f 1)
+chat_runtime_hash=$(cat native/chat-session.inc native/chat-updater.inc native/chat-webview.inc native/chat-drag.inc scripts/setup-sparkle.sh scripts/patch-runtime.py scripts/build-runtime.sh | shasum -a 256 | cut -d ' ' -f 1)
 if [ -f .runtime/chat-patch/hash ] && [ "$(cat .runtime/chat-patch/hash)" = "$chat_runtime_hash" ] && rg -q 'chatSession\(origin' .runtime/runtime/bridge.js && rg -q 'chatResetUndo\(\)' .runtime/runtime/bridge.js; then
   exit 0
 fi
@@ -17,7 +17,7 @@ if [ ! -f "$chat_runtime_dir/native/launcher-macos.cc.original" ]; then
   cp "$chat_runtime_dir/native/launcher-macos.cc" "$chat_runtime_dir/native/launcher-macos.cc.original"
 fi
 cp "$chat_runtime_dir/native/launcher-macos.cc.original" "$chat_runtime_dir/native/launcher-macos.cc"
-cp native/chat-session.inc native/chat-updater.inc native/chat-webview.inc "$chat_runtime_dir/native/"
+cp native/chat-session.inc native/chat-updater.inc native/chat-webview.inc native/chat-drag.inc "$chat_runtime_dir/native/"
 python3 scripts/patch-runtime.py "$chat_runtime_dir/native/launcher-macos.cc"
 mkdir -p "$chat_runtime_dir/runtime"
 cp .runtime/runtime/tiny.js "$chat_runtime_dir/runtime/tiny.js"

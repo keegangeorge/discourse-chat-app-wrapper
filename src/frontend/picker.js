@@ -9,6 +9,11 @@
   let openingTimer;
   let communityURL = "";
   const sessionButtons = [];
+  // The title bar is a TinyJS drag region. Cancel the press's default action so
+  // dragging or double-clicking it moves or zooms the window without selecting text.
+  element("title-bar").addEventListener("mousedown", (event) => {
+    if (event.button === 0) event.preventDefault();
+  });
   function setBusy(value) {
     busy = value;
     element("connect").disabled = value;
