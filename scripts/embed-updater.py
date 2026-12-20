@@ -1,4 +1,5 @@
 """Embed Sparkle and sign nested code before sealing the app bundle."""
+import argparse
 import base64
 import json
 import os
@@ -8,7 +9,7 @@ import subprocess
 from urllib.parse import urlparse
 
 
-def update_plist(plist, config):
+def update_plist(plist, config, *, inspectable=False):
     updates = config["updates"]
     url = urlparse(updates["feedURL"])
     if url.scheme != "https" or not url.hostname or url.username or url.password:
@@ -23,15 +24,25 @@ def update_plist(plist, config):
         "SUVerifyUpdateBeforeExtraction": True,
         "SUSendProfileInfo": False,
     })
+    if inspectable:
+        # TinyJS reads this at launch to enable WKWebView inspection and its
+        # Develop menu. Unlike TINYJS_DEBUG=1, this does not enable bridge
+        # protocol logging (which can expose authentication credentials).
+        plist["TinyjsDebug"] = "1"
     # Leave automatic-check consent to Sparkle; don't override user preferences.
     return plist
 
 
 def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--inspectable", action="store_true",
+                        help="Enable Web Inspector in this local build")
+    args = parser.parse_args()
     config = json.loads(Path("tinyjs.json").read_text())
     app = Path("dist") / (config["title"] + ".app")
     plist_path = app / "Contents/Info.plist"
-    plist = update_plist(plistlib.loads(plist_path.read_bytes()), config)
+    plist = update_plist(plistlib.loads(plist_path.read_bytes()), config,
+                         inspectable=args.inspectable)
     framework = app / "Contents/Frameworks/Sparkle.framework"
     framework.parent.mkdir(exist_ok=True)
     subprocess.run(["ditto", ".runtime/sparkle/2.10.0/Sparkle.framework", str(framework)], check=True)

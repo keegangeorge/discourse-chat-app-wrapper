@@ -350,3 +350,76 @@ test("card-trigger clicks stay in chat while modifier clicks and card-content li
   assert.deepEqual(dispatch("click", authCardLink), { prevented: true, stopped: true });
   assert.deepEqual(calls, [{ name: "sessionExpired" }]);
 });
+
+test("Linux injection omits macOS titlebar and traffic-light padding while routing links", async () => {
+  const listeners = {};
+  const opened = [];
+  const appendedStyles = [];
+  const prepended = [];
+  const navbarAttrs = [];
+  const noopEl = () => ({
+    id: "",
+    style: {},
+    textContent: "",
+    hidden: false,
+    content: { textContent: "" },
+    remove() {},
+    setAttribute() {},
+    append() {},
+    prepend() {},
+    attachShadow() { return { innerHTML: "", querySelector: () => noopEl() }; },
+    querySelector: () => noopEl(),
+  });
+  const documentElement = {
+    style: { setProperty() {} },
+    classList: { contains: (cls) => cls === "has-full-page-chat" },
+    append() {},
+    hasAttribute: () => false,
+    toggleAttribute() {},
+  };
+  const window = { addEventListener: (name, handler) => { listeners[name] = handler; }, dispatchEvent() {} };
+  window.top = window;
+  window.tiny = {
+    win: { id: "main" },
+    system: { isLinux: () => true },
+    api: { call: async (name, payload) => { if (name !== "siteContext") opened.push({ name, ...payload }); } },
+  };
+  const navbar = { toggleAttribute: (name, value) => navbarAttrs.push({ name, value }) };
+  const context = vm.createContext({
+    window,
+    tiny: window.tiny,
+    URL,
+    console,
+    Event: class { constructor(type) { this.type = type; } },
+    ResizeObserver: class { observe() {} disconnect() {} },
+    MutationObserver: class { observe() {} disconnect() {} },
+    setTimeout: () => 1,
+    clearTimeout() {},
+    location: { protocol: "https:", origin: "https://dev.discourse.org", href: "https://dev.discourse.org/chat/c/general/1", pathname: "/chat/c/general/1" },
+    document: {
+      readyState: "complete",
+      documentElement,
+      head: { append: (el) => appendedStyles.push(el) },
+      body: { prepend: (el) => prepended.push(el) },
+      createElement: noopEl,
+      querySelector: () => null,
+      querySelectorAll: (sel) => (sel === ".c-navbar-container" ? [navbar] : []),
+      addEventListener() {},
+    },
+  });
+  const source = readFileSync(new URL("../src/inject.js", import.meta.url), "utf8");
+  await vm.runInContext(source, context);
+  assert.equal(prepended.length, 0);
+  assert.equal(navbarAttrs.length, 0);
+  assert.equal(appendedStyles.length, 1);
+  assert.match(appendedStyles[0].textContent, /--dev-chat-toolbar-height:\s*0px/);
+  assert.doesNotMatch(appendedStyles[0].textContent, /#dev-chat-titlebar/);
+  assert.doesNotMatch(appendedStyles[0].textContent, /padding-left:\s*88px/);
+
+  let prevented = false;
+  const anchor = { href: "https://example.com/outside", matches: () => true, hasAttribute: () => false };
+  listeners.click({ button: 0, composedPath: () => [anchor],
+    preventDefault: () => { prevented = true; }, stopImmediatePropagation() {} });
+  assert.equal(prevented, true);
+  assert.equal(opened.at(-1).name, "openBrowser");
+});

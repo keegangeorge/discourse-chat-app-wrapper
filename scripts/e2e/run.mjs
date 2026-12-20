@@ -91,12 +91,35 @@ async function waitFor(expression, timeout = 60000) {
   await snapshot('failure-app');
   throw new Error('Webview condition timed out: ' + status);
 }
+async function convertPdfToPng(pdfPath, pngPath) {
+  if (process.platform === 'darwin') {
+    await command('sips', ['-s', 'format', 'png', pdfPath, '--out', pngPath]);
+    return true;
+  }
+  const prefix = pngPath.replace(/\.png$/i, '');
+  try {
+    await command('pdftoppm', ['-png', '-r', '150', '-singlefile', pdfPath, prefix]);
+    return true;
+  } catch (err) {
+    if (err.code !== 'ENOENT') throw err;
+  }
+  try {
+    await command('gs', ['-dSAFER', '-dBATCH', '-dNOPAUSE', '-sDEVICE=png16m', '-r150', `-sOutputFile=${pngPath}`, pdfPath]);
+    return true;
+  } catch (err) {
+    if (err.code !== 'ENOENT') throw err;
+  }
+  console.warn(`Skipping PNG conversion for ${pdfPath}: install poppler-utils (pdftoppm) or ghostscript (gs).`);
+  return false;
+}
 async function snapshot(name) {
   const path = `${artifacts}/${name}.pdf`;
+  const pngPath = `${artifacts}/${name}.png`;
   await appCommand({ op:'pdf', path });
   await waitEvent('pdf');
-  await command('sips', ['-s','format','png', path, '--out', `${artifacts}/${name}.png`]);
-  await recordScreen(name, `${artifacts}/${name}.png`);
+  if (await convertPdfToPng(path, pngPath)) {
+    await recordScreen(name, pngPath);
+  }
 }
 try {
   await mkdir(artifacts, { recursive: true, mode: 0o700 });

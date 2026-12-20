@@ -37,6 +37,15 @@ class UpdateChecks(unittest.TestCase):
         self.assertNotIn("SUEnableAutomaticChecks", plist)
         self.assertTrue(plist["SUVerifyUpdateBeforeExtraction"])
 
+    def test_inspection_is_opt_in_and_preserves_app_identity(self):
+        original = {"CFBundleIdentifier": "org.discourse.dev.chat.tinyjs.poc"}
+        release = embed.update_plist(dict(original), self.config())
+        self.assertNotIn("TinyjsDebug", release)
+        local = embed.update_plist(dict(original), self.config(), inspectable=True)
+        self.assertEqual(local["TinyjsDebug"], "1")
+        self.assertEqual(local["CFBundleIdentifier"], original["CFBundleIdentifier"])
+        self.assertNotIn("LSEnvironment", local)
+
     def test_rejects_incorrect_release_metadata(self):
         with tempfile.TemporaryDirectory() as directory:
             archive = Path(directory, "Discourse-Chat-0.2.6-arm64.zip")

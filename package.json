@@ -5,11 +5,15 @@
   "scripts": {
     "setup": "sh scripts/setup-runtime.sh",
     "start": "sh scripts/build-runtime.sh && ./.runtime/tinyjs dev",
-    "build": "sh scripts/build-macos.sh",
+    "build": "sh scripts/build.sh",
+    "build:inspectable": "sh scripts/build.sh --inspectable",
     "test": "node --test",
+    "test:native": "sh scripts/test-native.sh",
+    "test:smoke:linux": "node scripts/smoke-linux.mjs",
     "test:e2e": "node scripts/e2e/run.mjs",
     "test:e2e:cleanup": "node scripts/e2e/run.mjs --cleanup",
-    "release": "bash scripts/release-macos.sh"
+    "release": "bash scripts/release-macos.sh",
+    "release:linux": "bash scripts/release-linux.sh"
   },
   "devDependencies": {
     "playwright": "1.63.0"

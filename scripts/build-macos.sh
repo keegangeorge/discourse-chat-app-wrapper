@@ -1,8 +1,8 @@
 #!/bin/sh
 set -eu
 cd "$(dirname "$0")/.."
-if [ "$#" -ne 0 ]; then
-  echo "This build script produces the host-architecture .app; use npm run release for the signed update archive." >&2
+if [ "$#" -gt 1 ] || { [ "$#" -eq 1 ] && [ "$1" != "--inspectable" ]; }; then
+  echo "Usage: $0 [--inspectable]; use npm run release for the signed update archive." >&2
   exit 1
 fi
 
@@ -20,4 +20,5 @@ fi
 sh scripts/build-runtime.sh
 ./.runtime/tinyjs build
 python3 scripts/build-icon.py
-python3 scripts/embed-updater.py
+# Apply the optional inspector flag before the final bundle signature.
+python3 scripts/embed-updater.py "$@"

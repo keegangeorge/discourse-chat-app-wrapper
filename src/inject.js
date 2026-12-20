@@ -106,9 +106,15 @@
     linkedRouter = router;
   }
 
+  const isLinux = window.tiny?.system?.isLinux?.() ??
+    (typeof navigator !== "undefined" && /Linux|X11/i.test(navigator.userAgent || ""));
+
   // The local startup screen covers the network request. Once the remote
   // document commits, keep feedback visible while Discourse boots its JS app.
   function showLoading() {
+    const loadingBg = isLinux
+      ? "background:var(--background);"
+      : "background:color-mix(in srgb, var(--background) 58%, transparent); backdrop-filter:blur(12px); -webkit-backdrop-filter:blur(12px);";
     const host = document.createElement("div");
     host.id = "dev-chat-loading";
     host.style.cssText = "position:fixed;inset:0;z-index:2147483647";
@@ -117,7 +123,7 @@
       <style>
         :host { color-scheme:light dark; --background:#f7f5f1; --text:#17212f; --muted:#626873; --accent:#2475ed; opacity:1; transition:opacity 180ms ease; }
         section { box-sizing:border-box; min-height:100%; display:grid; place-content:center; justify-items:center; text-align:center; padding:32px 24px;
-          background:color-mix(in srgb, var(--background) 58%, transparent); backdrop-filter:blur(12px); -webkit-backdrop-filter:blur(12px); color:var(--text); font:16px -apple-system,system-ui,sans-serif; }
+          ${loadingBg} color:var(--text); font:16px -apple-system,system-ui,sans-serif; }
         h1 { font-size:24px; font-weight:600; letter-spacing:-.4px; margin:24px 0 12px; }
         p { color:var(--muted); max-width:400px; line-height:1.55; margin:12px 0; }
         .community-url { font-size:14px; font-weight:700; margin:0 0 12px; overflow-wrap:anywhere; }
@@ -167,7 +173,7 @@
 
   // Only simplify an actual chat view. Login, password reset, account settings,
   // and identity-provider pages retain their normal interface.
-  const css = `
+  const macChromeCss = `
     #dev-chat-titlebar {
       position: fixed; inset: 0 0 auto; height: 40px; z-index: 10000;
       display: flex; align-items: center; justify-content: center;
@@ -177,10 +183,31 @@
       border-bottom: 1px solid var(--primary-low, #8883);
     }
     body { padding-top: 40px !important; }
+    html[data-dev-chat-poc] #dev-chat-titlebar {
+      right: auto;
+      width: var(--dev-chat-sidebar-width);
+      height: var(--dev-chat-toolbar-height);
+      background: transparent;
+      border-bottom: 0;
+      border-right: 1px solid var(--dev-chat-divider);
+      color: transparent;
+      pointer-events: auto;
+    }
+    html[data-dev-chat-poc]:not([data-dev-chat-sidebar]) .c-navbar-container {
+      padding-left: 88px;
+    }
+    html[data-dev-chat-poc]:not([data-dev-chat-sidebar]) #dev-chat-titlebar {
+      width: 84px;
+      background: transparent;
+      border: 0;
+    }
+  `;
+  const css = `
+    ${isLinux ? "" : macChromeCss}
     html[data-dev-chat-poc] {
       --header-offset: 0px;
       --dev-chat-sidebar-width: 280px;
-      --dev-chat-toolbar-height: 48px;
+      --dev-chat-toolbar-height: ${isLinux ? "0px" : "48px"};
       --dev-chat-divider: color-mix(in srgb, var(--primary) 12%, transparent);
     }
     /* Chat panes own scrolling; the surrounding document fits the webview. */
@@ -193,16 +220,6 @@
       margin: 0 !important;
       padding-top: 0 !important;
       background: var(--secondary, Canvas) !important;
-    }
-    html[data-dev-chat-poc] #dev-chat-titlebar {
-      right: auto;
-      width: var(--dev-chat-sidebar-width);
-      height: var(--dev-chat-toolbar-height);
-      background: transparent;
-      border-bottom: 0;
-      border-right: 1px solid var(--dev-chat-divider);
-      color: transparent;
-      pointer-events: auto;
     }
     html[data-dev-chat-poc] .sidebar-wrapper {
       padding-top: var(--dev-chat-toolbar-height) !important;
@@ -220,14 +237,6 @@
       min-height: var(--dev-chat-toolbar-height);
       box-sizing: border-box;
       user-select: none;
-    }
-    html[data-dev-chat-poc]:not([data-dev-chat-sidebar]) .c-navbar-container {
-      padding-left: 88px;
-    }
-    html[data-dev-chat-poc]:not([data-dev-chat-sidebar]) #dev-chat-titlebar {
-      width: 84px;
-      background: transparent;
-      border: 0;
     }
     html[data-dev-chat-poc] .d-header {
       display: none !important;
@@ -269,11 +278,13 @@
     style.id = "dev-chat-poc-styles";
     style.textContent = css;
     document.head.append(style);
-    const titlebar = document.createElement("div");
-    titlebar.id = "dev-chat-titlebar";
-    titlebar.setAttribute("data-tiny-drag", "");
-    titlebar.textContent = "Discourse Chat App";
-    document.body.prepend(titlebar);
+    if (!isLinux) {
+      const titlebar = document.createElement("div");
+      titlebar.id = "dev-chat-titlebar";
+      titlebar.setAttribute("data-tiny-drag", "");
+      titlebar.textContent = "Discourse Chat App";
+      document.body.prepend(titlebar);
+    }
 
     let observedSidebar;
     const measureSidebar = () => {
@@ -308,8 +319,10 @@
         if (sidebar) sidebarObserver.observe(sidebar);
         measureSidebar();
       }
-      for (const navbar of document.querySelectorAll(".c-navbar-container")) {
-        navbar.toggleAttribute("data-tiny-drag", active);
+      if (!isLinux) {
+        for (const navbar of document.querySelectorAll(".c-navbar-container")) {
+          navbar.toggleAttribute("data-tiny-drag", active);
+        }
       }
     }
 

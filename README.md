@@ -1,11 +1,14 @@
 # Discourse Chat App
 
-A macOS webview app for one Discourse chat site at a time.
+A macOS and Linux webview app for one Discourse chat site at a time.
 
-**[Download the latest release](https://github.com/pmusaraj/discourse-chat-app-wrapper/releases/latest)** — requires macOS 15+ and Apple Silicon.
+**[Download the latest release](https://github.com/pmusaraj/discourse-chat-app-wrapper/releases/latest)** — macOS 15+ (Apple Silicon) and Linux (`x86_64` and `arm64`, glibc 2.35+, WebKitGTK 4.1).
 
-Download the `.zip` under **Assets**, unzip it, and drag **Discourse Chat App.app**
-into **Applications**. Open it from there to get started.
+- **macOS:** Download the `.zip` under **Assets**, unzip it, and drag **Discourse Chat App.app** into **Applications**.
+- **Linux:** Download the `.AppImage` (`chmod +x` and run) or the portable `.tar.gz` (extract and run `./discourse-chat/discourse-chat`). System packages for GTK 3 and WebKitGTK 4.1 are required:
+  - Debian / Ubuntu: `sudo apt install libgtk-3-0 libwebkit2gtk-4.1-0`
+  - Fedora: `sudo dnf install gtk3 webkit2gtk4.1`
+  - Arch: `sudo pacman -S gtk3 webkit2gtk-4.1`
 
 ---
 
@@ -32,26 +35,64 @@ npm start
 Build and open the standalone app:
 
 ```sh
+# macOS
 npm run build
 open "dist/Discourse Chat App.app"
+
+# Linux
+npm run build
+./dist/discourse-chat
 ```
 
-The runtime is pinned to TinyJS v0.42.3. Setup/build apply a small, reproducible
-macOS patch from `native/chat-session.inc` using `scripts/build-runtime.sh`.
+On Linux, building from source requires a C++17 toolchain, `pkg-config`, Python 3, `curl`, GTK 3, and WebKitGTK 4.1 dev packages:
+
+- Debian / Ubuntu: `sudo apt-get install build-essential pkg-config libgtk-3-dev libwebkit2gtk-4.1-dev libx11-dev python3 curl`
+- Fedora: `sudo dnf install gcc-c++ pkgconf-pkg-config gtk3-devel webkit2gtk4.1-devel libX11-devel python3 curl`
+- Arch: `sudo pacman -S base-devel pkgconf gtk3 webkit2gtk-4.1 libx11 python curl`
+
+### Inspectable local build
+
+```sh
+npm run build:inspectable
+# Quit the running chat app before opening this copy.
+# macOS:
+open "dist/Discourse Chat App.app"
+# Linux:
+./dist/discourse-chat-inspectable
+```
+
+On macOS, this enables TinyJS's **Develop > Show Web Inspector** (Cmd+Option+I)
+without enabling bridge protocol tracing. On Linux, `dist/discourse-chat-inspectable`
+launches with `TINYJS_DEBUG=dev` so **F12** opens the WebKitGTK Inspector without
+enabling bridge protocol tracing. The webview is also available in
+Safari's **Develop > [your Mac]** menu on macOS. Use Memory and JavaScript Allocations
+recordings to investigate retained chat content and graphics growth.
+
+The build uses the same bundle identifier and session storage as the normal
+app; do not run both copies at once. Restarting loses the old process's heap,
+so capture any diagnostics first and reproduce the growth in this build.
+The output replaces the local `dist` app, not the installed `/Applications`
+copy. Ordinary `npm run build` and release builds remain non-inspectable.
+
+The runtime is pinned to TinyJS v0.42.3. Setup/build apply small, reproducible
+platform patches from `native/chat-session.inc` (macOS) or
+`native/chat-session-linux.inc` (Linux) using `scripts/build-runtime.sh`.
 The first run downloads the pinned source archive, verifies its checksum, and
-compiles the launcher. This requires Xcode (including `actool` for the app-icon
-asset catalog), Python 3, and network access. No global runtime installation is
-changed. The launcher patch
+compiles the launcher. On macOS this requires Xcode (including `actool` for the
+app-icon asset catalog), Python 3, and network access. On Linux it links only
+GTK 3 and WebKitGTK 4.1 (plus X11 when present) — unused optional TinyJS
+dependencies (AppIndicator, PipeWire, XTest) are omitted for portability.
+No global runtime installation is changed. The launcher patch
 adds backend-only Home navigation and session-cookie operations; neither is
 exposed to remote pages. This local launcher build omits TinyJS's optional AI shim.
 
-Local builds use an available Apple Development signing identity, otherwise ad-hoc
+Local macOS builds use an available Apple Development signing identity, otherwise ad-hoc
 signing. Local builds are not notarized for distribution. The bundle identifier remains
 `org.discourse.dev.chat.tinyjs.poc`, preserving existing WebKit session storage.
 
-Packaged apps include **Check for Updates…** and **Automatically Check for Updates**
-in the application menu. See [macOS updates and releases](docs/releases.md) for
-Developer ID signing, notarization, GitHub release secrets, and the update feed.
+Packaged macOS apps include **Check for Updates…** and **Automatically Check for Updates**
+in the application menu (Sparkle auto-updates are macOS-only). See [updates and releases](docs/releases.md) for
+Developer ID signing, notarization, Linux `.tar.gz`/`.AppImage` packaging, GitHub release secrets, and the update feed.
 Versions through 0.2.6 need a manual upgrade to 0.2.7 or later: the repository
 rename changed the update-feed address.
 
@@ -75,8 +116,9 @@ saved site keeps this form collapsed; approval controls appear separately.
 Your sites starts expanded when saved sites exist.
 There is no secondary picker window or Sites menu.
 
-Use **Chat > Home** (Cmd+H) to return to the intro screen without logging out.
-The **Chat** menu lists saved sites by name; Cmd+1 through Cmd+9 switch to the first nine sites.
+Use **Chat > Home** (Cmd+0 on macOS, Ctrl+0 on Linux) to return to the intro screen without logging out.
+The **Chat** menu lists saved sites by name; Cmd+1 through Cmd+9 (Ctrl+1 through Ctrl+9 on Linux) switch to the first nine sites.
+On Linux, the app uses a native window frame with a GTK menu bar (including **Edit** and **Chat > Quit** / Ctrl+Q), persistent SQLite cookies under `$XDG_DATA_HOME/org.discourse.dev.chat.tinyjs.poc/webkit/cookies.sqlite` (`0700`), and freedesktop desktop notifications.
 **Chat > Desktop Notifications** toggles the saved notification preference.
 Authentication errors appear in the webview. **Chat > Log Out** ends the selected WebKit session,
 retains the saved site for reauthentication, and returns Home. Failed logout preserves the session
@@ -150,6 +192,8 @@ notifications are scoped to the selected site and suppressed while focused.
 ```sh
 npm test
 sh scripts/test-native.sh
+# Linux headless GUI smoke test (requires xvfb-run and dbus-run-session):
+dbus-run-session -- xvfb-run -a npm run test:smoke:linux
 ```
 
 JavaScript checks cover browser authentication, session selection, Home,

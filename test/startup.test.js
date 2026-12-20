@@ -184,3 +184,23 @@ test("browser approval overlay remains interactive and cancellation restores the
   assert.equal(state.elements["loading-overlay"].hidden, true);
   assert.equal(state.elements["home-content"].inert, false);
 });
+
+test("picker marks documentElement with data-platform=linux on Linux", () => {
+  const attrs = {};
+  const element = () => ({ value: "", hidden: true, textContent: "", focus() {},
+    addEventListener() {}, classList: { toggle() {} }, append() {}, replaceChildren() {} });
+  const context = {
+    document: {
+      documentElement: { setAttribute: (k, v) => { attrs[k] = v; } },
+      getElementById: element,
+      createElement: element,
+    },
+    location: { href: "file:///app/index.html", hash: "", replace() {} },
+    window: { addEventListener() {} },
+    clearTimeout() {},
+    setTimeout() {},
+    tiny: { win: { id: "main" }, system: { isLinux: () => true }, api: { on() {}, call: async () => ({}) } },
+  };
+  vm.runInNewContext(readFileSync(new URL("../src/frontend/picker.js", import.meta.url), "utf8"), context);
+  assert.equal(attrs["data-platform"], "linux");
+});

@@ -3,7 +3,17 @@ import { createApp } from '../../.runtime/runtime/bridge.js';
 import * as main from '../../src/main.js';
 const root = decodeURIComponent(new URL('../../', import.meta.url).pathname).replace(/\/$/, '');
 const read = async (path) => new TextDecoder().decode(await tjs.readFile(path));
-const config = JSON.parse(await read(root + '/tinyjs.json'));
+const rawConfig = JSON.parse(await read(root + '/tinyjs.json'));
+const isLinux = /linux/i.test(globalThis.navigator?.platform ?? '');
+const isPlainObject = (v) => v !== null && typeof v === 'object' && !Array.isArray(v);
+const mergeConfig = (base, over) => {
+  const out = { ...base };
+  for (const [k, v] of Object.entries(over ?? {})) {
+    out[k] = isPlainObject(v) && isPlainObject(base[k]) ? mergeConfig(base[k], v) : v;
+  }
+  return out;
+};
+const config = isLinux ? mergeConfig(rawConfig, rawConfig.linux) : rawConfig;
 const emit = (type, data) => console.log('E2E:' + JSON.stringify({ type, data }));
 config.api.origins = {
   'https://do1.musaraj.com': [...config.api.origins['https://*'], 'e2eReport'],

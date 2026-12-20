@@ -1,4 +1,10 @@
 (() => {
+  const isLinux = (typeof tiny !== "undefined" && tiny.system?.isLinux?.()) ||
+    (typeof window !== "undefined" && window.tiny?.system?.isLinux?.()) ||
+    (typeof navigator !== "undefined" && /Linux|X11/i.test(navigator.userAgent || ""));
+  if (isLinux && document.documentElement?.setAttribute) {
+    document.documentElement.setAttribute("data-platform", "linux");
+  }
   const element = (id) => document.getElementById(id);
   let timer;
   let busy = false;

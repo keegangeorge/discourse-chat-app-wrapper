@@ -121,3 +121,33 @@ A successful build or smoke test alone does not exercise installation/relaunch.
 
 References: [Sparkle setup](https://sparkle-project.org/documentation/),
 [publishing updates](https://sparkle-project.org/documentation/publishing/).
+
+## Linux releases
+
+Linux releases produce both a portable `.tar.gz` archive and an `.AppImage` for
+`x86_64` and `arm64` on Ubuntu 22.04 runners (`ubuntu-22.04` and
+`ubuntu-22.04-arm`), keeping the minimum ABI floor at glibc 2.35
+(`GLIBC_2.35`, `GLIBCXX_3.4.30`, `CXXABI_1.3.13`). Users need GTK 3 and
+WebKitGTK 4.1 installed from their distribution's package manager. Auto-updates
+via Sparkle remain macOS-only.
+
+On a Linux build host (after `npm run setup`), prepare artifacts locally with:
+
+```sh
+npm run release:linux
+```
+
+`scripts/release-linux.sh` runs `npm test`, `sh scripts/test-native.sh`, and
+`npm run build`, verifies the ELF machine type, ABI floor (unless
+`SKIP_ABI_CHECK=1`), and absence of unused optional `DT_NEEDED` libraries
+(`libayatana-appindicator`, `libappindicator`, `libpipewire`, `libXtst`), builds
+`dist/release-linux/Discourse-Chat-<version>-linux-<arch>.tar.gz` and
+`dist/release-linux/Discourse-Chat-<version>-linux-<arch>.AppImage` (using
+checksum-verified `appimagetool` 1.9.1 via `scripts/setup-appimagetool.sh`), and
+runs headless Xvfb smoke checks against the driver, extracted tarball binary,
+and AppImage when `xvfb-run` or a display is available.
+
+When a version tag is pushed, `.github/workflows/release.yml` builds macOS and
+both Linux architectures, generates a unified `SHA256SUMS` covering all `.zip`,
+`.tar.gz`, and `.AppImage` assets, publishes them to the GitHub Release, and
+deploys the macOS Sparkle `appcast.xml` feed to GitHub Pages.

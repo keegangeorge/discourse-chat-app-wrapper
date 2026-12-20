@@ -252,3 +252,26 @@ test("resetUndo clears WebView undo history for active site, commits, and Home",
   await onMenu("home", app);
   assert.equal(app.resetUndoCount, initialCount + 3);
 });
+
+test("Edit menu exposes standard role and Quit menu action calls app.quit", async () => {
+  const app = mockApp();
+  let chromeCalls = 0;
+  let quitCalls = 0;
+  app.setChrome = () => { chromeCalls++; };
+  app.quit = () => { quitCalls++; };
+  await init(app);
+  const editMenu = app.menu.find((entry) => entry.role === "edit");
+  assert.deepEqual(editMenu, { role: "edit", items: [{ role: "standard" }] });
+  const chatItems = app.menu.find((entry) => entry.title === "Chat").items;
+  const quitItem = chatItems.find((entry) => entry.id === "quit");
+  onNavigate({ kind: "commit", url: `${caller.origin}/chat` }, app);
+  if (process.platform === "linux") {
+    assert.deepEqual(quitItem, { id: "quit", label: "Quit", key: "q" });
+    assert.equal(chromeCalls, 0);
+  } else {
+    assert.equal(quitItem, undefined);
+    assert.equal(chromeCalls, 1);
+  }
+  await onMenu("quit", app);
+  assert.equal(quitCalls, 1);
+});

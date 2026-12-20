@@ -89,3 +89,16 @@ test("disposing a site's listener suppresses queued alerts and old notification 
   assert.equal((await pending).reason, "inactive-site");
   assert.equal(app.sent.length, 0);
 });
+
+test("Linux null frontmostApp still delivers unfocused alerts and suppresses focused ones", async () => {
+  const service = createNotifications(site);
+  const unfocused = mockApp({ focused: false });
+  unfocused.frontmostApp = async () => null;
+  assert.deepEqual(await service.receive(payload, unfocused, caller), { delivered: true });
+  assert.equal(unfocused.sent.length, 1);
+
+  const focused = mockApp({ focused: true });
+  focused.frontmostApp = async () => null;
+  assert.equal((await service.receive({ ...payload, messageId: 43 }, focused, caller)).reason, "focused");
+  assert.equal(focused.sent.length, 0);
+});

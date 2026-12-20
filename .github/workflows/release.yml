@@ -1,4 +1,4 @@
-name: Release macOS app
+name: Release desktop apps
 on:
   push:
     tags: ['v*']
@@ -6,7 +6,7 @@ on:
 permissions:
   contents: read
 concurrency:
-  group: macos-release
+  group: desktop-release
   cancel-in-progress: false
 jobs:
   build:
@@ -67,9 +67,37 @@ jobs:
         run: |
           security delete-keychain "$RUNNER_TEMP/release.keychain-db" || true
           rm -f "$RUNNER_TEMP/certificate.p12"
+  build-linux:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - runner: ubuntu-22.04
+            arch: x86_64
+          - runner: ubuntu-22.04-arm
+            arch: arm64
+    runs-on: ${{ matrix.runner }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - name: Install Linux build and smoke-test dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y build-essential pkg-config libgtk-3-dev \
+            libwebkit2gtk-4.1-dev libx11-dev xvfb dbus-x11 file binutils
+      - run: npm run setup
+      - name: Build, verify ABI floor, and package Linux artifacts
+        run: dbus-run-session -- xvfb-run -a bash scripts/release-linux.sh
+      - uses: actions/upload-artifact@v4
+        with:
+          name: linux-release-${{ matrix.arch }}
+          path: dist/release-linux/
+          if-no-files-found: error
   publish:
     if: github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v')
-    needs: build
+    needs: [build, build-linux]
     runs-on: ubuntu-latest
     permissions:
       contents: write
@@ -83,7 +111,22 @@ jobs:
         with:
           name: macos-release
           path: release
-      - name: Publish versioned download before advertising it
+      - uses: actions/download-artifact@v4
+        with:
+          name: linux-release-x86_64
+          path: release
+      - uses: actions/download-artifact@v4
+        with:
+          name: linux-release-arm64
+          path: release
+      - name: Build unified checksums
+        run: |
+          rm -f release/SHA256SUMS-*
+          (
+            cd release
+            LC_ALL=C sha256sum *.zip *.tar.gz *.AppImage > SHA256SUMS
+          )
+      - name: Publish versioned downloads before advertising them
         env:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
@@ -92,11 +135,11 @@ jobs:
             # Permit retrying a failed Pages deployment, never replacing assets.
             mkdir existing
             gh release download "$GITHUB_REF_NAME" --dir existing
-            for asset in release/*.zip release/SHA256SUMS release/appcast.xml; do
+            for asset in release/*.zip release/*.tar.gz release/*.AppImage release/SHA256SUMS release/appcast.xml; do
               cmp "$asset" "existing/$(basename "$asset")"
             done
           else
-            gh release create "$GITHUB_REF_NAME" release/*.zip release/SHA256SUMS release/appcast.xml --verify-tag --generate-notes
+            gh release create "$GITHUB_REF_NAME" release/*.zip release/*.tar.gz release/*.AppImage release/SHA256SUMS release/appcast.xml --verify-tag --generate-notes
           fi
       - name: Prepare update feed
         run: |

@@ -225,8 +225,13 @@ export async function init(app) {
   await initialized;
   renderMenu(app);
 }
+function isLinuxPlatform() {
+  return (typeof process !== "undefined" && process.platform === "linux") ||
+    /linux/i.test(globalThis.navigator?.platform ?? "");
+}
+
 function renderMenu(app) {
-  app.setMenu([{ role: "edit" }, { title: "Chat", items: [
+  app.setMenu([{ role: "edit", items: [{ role: "standard" }] }, { title: "Chat", items: [
     { id: "home", label: "Home", key: "0" },
     ...rememberedSites.map((entry, index) => ({
       id: `site:${entry.origin}`, label: entry.name,
@@ -240,6 +245,7 @@ function renderMenu(app) {
     { id: "logout", label: "Log Out", enabled: !!site && !logoutPending && !maintenance },
     { separator: true },
     { id: "notifications", label: "Desktop Notifications", checked: notifications.enabled },
+    ...(isLinuxPlatform() ? [{ separator: true }, { id: "quit", label: "Quit", key: "q" }] : []),
   ] }, { title: "Dev", items: [
     { id: "dev-toggle-mini-profiler", label: "Toggle Mini Profiler", enabled: !!site && !maintenance && !logoutPending },
     { separator: true },
@@ -323,6 +329,7 @@ export async function onMenu(id, app) {
   }
   if (id === "home") home(app);
   if (id === "reload") app.reload();
+  if (id === "quit") app.quit();
   if (id === "browser" && site) await app.shell.open(site.chatURL);
   if (id === "logout" && site && !logoutPending) {
     logoutPending = true;
@@ -346,7 +353,9 @@ export function onNavigate({ kind, url, window: windowId = "main" }, app) {
   }
   if (kind === "commit") {
     app.chatResetUndo?.();
-    app.setChrome({ frame: false, windowControls: true, vibrancy: null, windowControlsPos: { x: 18, y: 17 } });
+    if (!isLinuxPlatform()) {
+      app.setChrome({ frame: false, windowControls: true, vibrancy: null, windowControlsPos: { x: 18, y: 17 } });
+    }
   }
   if (kind === "start") {
     notifications.setReady(false);
