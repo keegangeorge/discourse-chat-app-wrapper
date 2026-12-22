@@ -13,16 +13,16 @@ def patch_macos(text):
     anchor = '      } else if (line == "RELOAD") {'
     assert text.count(anchor) == 1
     text = text.replace(anchor, '''      } else if (line == "CHATHOME") {
-        webview_dispatch(g_w, do_chat_home, nullptr);
+        launcher_dispatch(g_w, do_chat_home, nullptr);
       } else if (line == "CHATRESETUNDO") {
-        webview_dispatch(g_w, do_chat_reset_undo, nullptr);
+        launcher_dispatch(g_w, do_chat_reset_undo, nullptr);
       } else if (line.rfind("CHATCLEAR ", 0) == 0) {
-        webview_dispatch(g_w, do_chat_clear, new std::string(line.substr(10)));
+        launcher_dispatch(g_w, do_chat_clear, new std::string(line.substr(10)));
       } else if (line.rfind("CHATSESSION ", 0) == 0) {
         size_t sp = line.find(' ', 12);
         if (sp == std::string::npos) continue;
         std::vector<std::string> p = split_tabs(line.substr(sp + 1));
-        webview_dispatch(g_w, do_chat_session, new ChatSessionArgs{
+        launcher_dispatch(g_w, do_chat_session, new ChatSessionArgs{
           line.substr(12, sp - 12), p.size() > 0 ? p[0] : "", p.size() > 1 ? p[1] : "", p.size() > 2 ? p[2] : "check"});
 ''' + anchor)
     anchor = 'static void build_bar(MacBar &mb) {'
@@ -53,7 +53,7 @@ def patch_linux(text):
     anchor = 'static void handle_line(const std::string& line);'
     assert text.count(anchor) == 1
     text = text.replace(anchor, '#include "chat-session-linux.inc"\n\n' + anchor)
-    anchor = '  if (line == "RELOAD") { webkit_web_view_reload_bypass_cache(g_wv); return; }'
+    anchor = '  if (line == "RELOAD") {'
     assert text.count(anchor) == 1
     text = text.replace(anchor, '''  if (line == "CHATHOME") { do_chat_home(); return; }
   if (line == "CHATRESETUNDO") { do_chat_reset_undo(); return; }
@@ -69,8 +69,8 @@ def patch_linux(text):
 ''' + anchor)
     anchor = '  // tiny-media:// proxy scheme must be registered on the default context'
     assert text.count(anchor) == 1
-    text = text.replace(anchor, '  chat_configure_cookies(webkit_web_context_get_default());\n\n' + anchor)
-    # Upstream TinyJS v0.42.3 references g_indicator outside TINYJS_APPINDICATOR.
+    text = text.replace(anchor, '  chat_configure_cookies(web_ctx());\n\n' + anchor)
+    # Upstream TinyJS (through v0.83.2) references g_indicator outside TINYJS_APPINDICATOR.
     anchor = '  if (g_accessory || g_indicator) return true;'
     assert text.count(anchor) == 1
     text = text.replace(anchor, '''#ifdef TINYJS_APPINDICATOR
@@ -95,9 +95,9 @@ def patch_bridge(bridge_path):
     chatSession(origin, token = '', operation = 'check') { return ask('CHATSESSION', [one(origin), one(token), one(operation)].join(String.fromCharCode(9))); },
     chatClearSessions() { return ask('CHATCLEAR'); },
 """ + anchor)
-    desktop_orig = '    if (IS_LINUX && haveInstancePipe) {'
-    desktop_prev = '    if (IS_LINUX && haveInstancePipe && !tjs.env.APPIMAGE) {'
-    desktop_new = "    if (IS_LINUX && haveInstancePipe && !tjs.env.APPIMAGE && !tjs.exePath.startsWith('/usr/')) {"
+    desktop_orig = '    if (IS_LINUX && haveInstancePipe && !portableDir) {'
+    desktop_prev = '    if (IS_LINUX && haveInstancePipe && !portableDir && !tjs.env.APPIMAGE) {'
+    desktop_new = "    if (IS_LINUX && haveInstancePipe && !portableDir && !tjs.env.APPIMAGE && !tjs.exePath.startsWith('/usr/')) {"
     if desktop_new not in text:
         if desktop_prev in text:
             assert text.count(desktop_prev) == 1

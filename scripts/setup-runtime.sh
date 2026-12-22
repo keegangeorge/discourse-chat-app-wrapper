@@ -37,12 +37,12 @@ if [ "$platform" = linux ]; then
   done
 fi
 
-if [ -x .runtime/tinyjs ]; then
+# Keep in sync with tinyjs_version in scripts/build-runtime.sh.
+version=v0.83.2
+if [ -x .runtime/tinyjs ] && [ "$(cat .runtime/VERSION 2>/dev/null)" = "$version" ]; then
   sh scripts/build-runtime.sh
   exec ./.runtime/tinyjs version
 fi
-
-version=v0.42.3
 raw_arch=$(uname -m)
 case "$raw_arch" in
   arm64|aarch64) arch=arm64 ;;
@@ -71,6 +71,10 @@ curl -fL --retry 3 "$base/checksums.txt" -o "$download_dir/checksums.txt"
   sha256_check selected-checksum.txt
 )
 mkdir -p .runtime
+# Replace an older runtime wholesale so no files from it survive the upgrade.
+for entry in $(tar -tzf "$download_dir/$asset" | cut -d / -f 2 | sort -u); do
+  if [ -n "$entry" ]; then rm -rf ".runtime/$entry"; fi
+done
 tar -xzf "$download_dir/$asset" -C .runtime --strip-components 1
 ./.runtime/tinyjs version
 

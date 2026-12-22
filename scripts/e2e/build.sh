@@ -28,7 +28,7 @@ PY
       -framework AVFoundation -framework ServiceManagement -framework IOKit -framework Quartz \
       -framework Vision -framework QuickLookThumbnailing -framework Security \
       -framework LocalAuthentication -framework MediaPlayer -framework CoreMedia \
-      -framework CoreWLAN -framework CoreAudio -framework AudioToolbox -framework UniformTypeIdentifiers \
+      -framework CoreWLAN -framework CoreAudio -framework CoreLocation -framework AudioToolbox -framework UniformTypeIdentifiers \
       -weak_framework ScreenCaptureKit -ldl
     codesign --force --sign - .e2e/launcher
     ;;
@@ -38,29 +38,11 @@ PY
 from pathlib import Path
 p = Path('.e2e/native/launcher-linux.cc')
 s = p.read_text()
-global_anchor = 'static WebKitWebView* g_wv = nullptr; // main webview'
-assert s.count(global_anchor) == 1
-s = s.replace(global_anchor, global_anchor + '\nstatic WebKitWebContext* g_e2e_ctx = nullptr;')
-
-ctx_anchor = '  chat_configure_cookies(webkit_web_context_get_default());'
+ctx_anchor = 'static WebKitWebContext* web_ctx() {'
 assert s.count(ctx_anchor) == 1
-s = s.replace(ctx_anchor, '''  g_e2e_ctx = webkit_web_context_new_ephemeral();
-  chat_configure_cookies(g_e2e_ctx);''')
-
-media_anchor = '  webkit_web_context_register_uri_scheme(webkit_web_context_get_default(),'
-assert s.count(media_anchor) == 1
-s = s.replace(media_anchor, '  webkit_web_context_register_uri_scheme(g_e2e_ctx,')
-
-dl_anchor = '  g_signal_connect(webkit_web_context_get_default(), "download-started",'
-assert s.count(dl_anchor) == 1
-s = s.replace(dl_anchor, '  g_signal_connect(g_e2e_ctx, "download-started",')
-
-wv_anchor = '''      : WEBKIT_WEB_VIEW(g_object_new(WEBKIT_TYPE_WEB_VIEW,
-            "user-content-manager", ucm,'''
-assert s.count(wv_anchor) == 1
-s = s.replace(wv_anchor, '''      : WEBKIT_WEB_VIEW(g_object_new(WEBKIT_TYPE_WEB_VIEW,
-            "web-context", g_e2e_ctx,
-            "user-content-manager", ucm,''')
+s = s.replace(ctx_anchor, ctx_anchor + '''
+  static WebKitWebContext* e2e_ctx = webkit_web_context_new_ephemeral();
+  return e2e_ctx;''')
 p.write_text(s)
 PY
     x11_pkg=""

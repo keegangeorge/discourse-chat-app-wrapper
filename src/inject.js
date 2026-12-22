@@ -177,7 +177,7 @@
     #dev-chat-titlebar {
       position: fixed; inset: 0 0 auto; height: 40px; z-index: 10000;
       display: flex; align-items: center; justify-content: center;
-      padding: 0 90px; box-sizing: border-box; user-select: none;
+      padding: 0 90px; box-sizing: border-box; -webkit-user-select: none; user-select: none;
       font: 500 12px -apple-system, system-ui, sans-serif;
       background: var(--secondary, Canvas); color: var(--primary-medium, CanvasText);
       border-bottom: 1px solid var(--primary-low, #8883);
@@ -236,6 +236,7 @@
     html[data-dev-chat-poc] .c-navbar-container {
       min-height: var(--dev-chat-toolbar-height);
       box-sizing: border-box;
+      -webkit-user-select: none;
       user-select: none;
     }
     html[data-dev-chat-poc] .d-header {

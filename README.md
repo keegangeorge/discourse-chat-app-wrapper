@@ -80,7 +80,7 @@ so capture any diagnostics first and reproduce the growth in this build.
 The output replaces the local `dist` app, not the installed `/Applications`
 copy. Ordinary `npm run build` and release builds remain non-inspectable.
 
-The runtime is pinned to TinyJS v0.42.3. Setup/build apply small, reproducible
+The runtime is pinned to TinyJS v0.83.2. Setup/build apply small, reproducible
 platform patches from `native/chat-session.inc` (macOS) or
 `native/chat-session-linux.inc` (Linux) using `scripts/build-runtime.sh`.
 The first run downloads the pinned source archive, verifies its checksum, and

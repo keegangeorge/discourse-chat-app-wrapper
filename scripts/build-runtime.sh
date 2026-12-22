@@ -1,7 +1,7 @@
 #!/bin/sh
 set -eu
 cd "$(dirname "$0")/.."
-# This app adds native session operations (and Sparkle on macOS) to TinyJS 0.42.3.
+# This app adds native session operations (and Sparkle on macOS) to TinyJS.
 # Keep the patch reproducible rather than relying on a locally modified binary.
 
 os=$(uname -s)
@@ -30,19 +30,33 @@ sha256_check_stdin() {
   fi
 }
 
+# Keep in sync with version in scripts/setup-runtime.sh.
+tinyjs_version=v0.83.2
+source_checksum=eed1addfed3bfa1d1876d086798eb490a4fc37b479ed3e2d34ca11edab3843c2
 chat_runtime_dir=.runtime/chat-patch/source
-source_checksum=f64b019f2cadc30707b6fd1f8ee0cd8afad9d31b3d1302ea0593e2d54b87550a
+
+# The launcher patched here must match the runtime (bridge.js) it runs with.
+installed_version=$(cat .runtime/VERSION 2>/dev/null || echo none)
+if [ "$installed_version" != "$tinyjs_version" ]; then
+  echo "TinyJS runtime is $installed_version, but this app needs $tinyjs_version. Run: npm run setup" >&2
+  exit 1
+fi
 
 ensure_source() {
+  # Patched sources from another TinyJS version can't be reused.
+  if [ "$(cat "$chat_runtime_dir/.tinyjs-version" 2>/dev/null)" != "$tinyjs_version" ]; then
+    rm -rf "$chat_runtime_dir"
+  fi
   target_cc="$chat_runtime_dir/native/launcher-$platform.cc"
   target_orig="$target_cc.original"
   if [ ! -f "$target_orig" ]; then
     if [ ! -f "$target_cc" ]; then
       mkdir -p "$chat_runtime_dir"
-      curl -fL --retry 3 https://codeload.github.com/tarwin/tinyjsapp/tar.gz/refs/tags/v0.42.3 -o .runtime/chat-patch/source.tar.gz
+      curl -fL --retry 3 https://codeload.github.com/tarwin/tinyjsapp/tar.gz/refs/tags/$tinyjs_version -o .runtime/chat-patch/source.tar.gz
       printf '%s  .runtime/chat-patch/source.tar.gz\n' "$source_checksum" | sha256_check_stdin
       tar -xzf .runtime/chat-patch/source.tar.gz -C "$chat_runtime_dir" --strip-components=1
       rm -f .runtime/chat-patch/source.tar.gz
+      printf '%s\n' "$tinyjs_version" > "$chat_runtime_dir/.tinyjs-version"
     fi
     cp "$target_cc" "$target_orig"
   fi
@@ -78,7 +92,7 @@ if [ "$platform" = macos ]; then
     -framework AVFoundation -framework ServiceManagement -framework IOKit -framework Quartz \
     -framework Vision -framework QuickLookThumbnailing -framework Security \
     -framework LocalAuthentication -framework MediaPlayer -framework CoreMedia \
-    -framework CoreWLAN -framework CoreAudio -framework AudioToolbox -framework UniformTypeIdentifiers \
+    -framework CoreWLAN -framework CoreAudio -framework CoreLocation -framework AudioToolbox -framework UniformTypeIdentifiers \
     -weak_framework ScreenCaptureKit -ldl
   cp .runtime/chat-patch/launcher .runtime/native/launcher-macos
   codesign --force --sign - .runtime/native/launcher-macos

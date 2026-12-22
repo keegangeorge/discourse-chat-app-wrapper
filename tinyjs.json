@@ -1,5 +1,5 @@
 {
-  "name": "Discourse Chat App",
+  "name": "Discourse-Chat-App",
   "title": "Discourse Chat App",
   "id": "org.discourse.dev.chat.tinyjs.poc",
   "version": "0.2.18",
@@ -8,7 +8,7 @@
     "publicKey": "5OjdJmZaMhkkX8LjDCfgw4pKrcfT1whEboxO8NiI3Uo=",
     "keychainAccount": "org.discourse.dev.chat.tinyjs.poc"
   },
-  "minTinyjsVersion": "0.42.3",
+  "minTinyjsVersion": "0.83.2",
   "size": "1100x780",
   "inject": "src/inject.js",
   "api": {
