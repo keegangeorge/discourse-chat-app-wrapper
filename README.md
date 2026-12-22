@@ -5,7 +5,11 @@ A macOS and Linux webview app for one Discourse chat site at a time.
 **[Download the latest release](https://github.com/pmusaraj/discourse-chat-app-wrapper/releases/latest)** — macOS 15+ (Apple Silicon) and Linux (`x86_64` and `arm64`, glibc 2.35+, WebKitGTK 4.1).
 
 - **macOS:** Download the `.zip` under **Assets**, unzip it, and drag **Discourse Chat App.app** into **Applications**.
-- **Linux:** Download the `.AppImage` (`chmod +x` and run) or the portable `.tar.gz` (extract and run `./discourse-chat/discourse-chat`). System packages for GTK 3 and WebKitGTK 4.1 are required:
+- **Linux (`.deb` / `.rpm` — recommended):** Your package manager reuses existing system GTK 3 and WebKitGTK 4.1 packages and installs them automatically only if missing:
+  - Debian / Ubuntu / Mint / Pop!_OS: `sudo apt install ./Discourse-Chat-<version>-linux-<arch>.deb`
+  - Fedora / RHEL / Rocky / Alma: `sudo dnf install ./Discourse-Chat-<version>-linux-<arch>.rpm`
+  - openSUSE: `sudo zypper install ./Discourse-Chat-<version>-linux-<arch>.rpm`
+- **Linux (`.AppImage` / portable `.tar.gz`):** Download the `.AppImage` (`chmod +x` and run) or `.tar.gz` (extract and run `./discourse-chat/discourse-chat`). These reuse your existing system GTK 3 and WebKitGTK 4.1 libraries (often already present on GNOME desktops); if missing, install them manually:
   - Debian / Ubuntu: `sudo apt install libgtk-3-0 libwebkit2gtk-4.1-0`
   - Fedora: `sudo dnf install gtk3 webkit2gtk4.1`
   - Arch: `sudo pacman -S gtk3 webkit2gtk-4.1`
@@ -50,6 +54,8 @@ On Linux, building from source requires a C++17 toolchain, `pkg-config`, Python 
 - Fedora: `sudo dnf install gcc-c++ pkgconf-pkg-config gtk3-devel webkit2gtk4.1-devel libX11-devel python3 curl`
 - Arch: `sudo pacman -S base-devel pkgconf gtk3 webkit2gtk-4.1 libx11 python curl`
 
+Building full release packages (`npm run release:linux`) also requires `rpm` (`rpmbuild`) and `dpkg-deb` (preinstalled on Debian/Ubuntu).
+
 ### Inspectable local build
 
 ```sh
@@ -92,7 +98,7 @@ signing. Local builds are not notarized for distribution. The bundle identifier 
 
 Packaged macOS apps include **Check for Updates…** and **Automatically Check for Updates**
 in the application menu (Sparkle auto-updates are macOS-only). See [updates and releases](docs/releases.md) for
-Developer ID signing, notarization, Linux `.tar.gz`/`.AppImage` packaging, GitHub release secrets, and the update feed.
+Developer ID signing, notarization, Linux `.deb`/`.rpm`/`.tar.gz`/`.AppImage` packaging, GitHub release secrets, and the update feed.
 Versions through 0.2.6 need a manual upgrade to 0.2.7 or later: the repository
 rename changed the update-feed address.
 

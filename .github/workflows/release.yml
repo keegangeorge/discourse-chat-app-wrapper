@@ -86,7 +86,7 @@ jobs:
         run: |
           sudo apt-get update
           sudo apt-get install -y build-essential pkg-config libgtk-3-dev \
-            libwebkit2gtk-4.1-dev libx11-dev xvfb dbus-x11 file binutils
+            libwebkit2gtk-4.1-dev libx11-dev xvfb dbus-x11 file binutils rpm
       - run: npm run setup
       - name: Build, verify ABI floor, and package Linux artifacts
         run: dbus-run-session -- xvfb-run -a bash scripts/release-linux.sh
@@ -124,7 +124,7 @@ jobs:
           rm -f release/SHA256SUMS-*
           (
             cd release
-            LC_ALL=C sha256sum *.zip *.tar.gz *.AppImage > SHA256SUMS
+            LC_ALL=C sha256sum *.zip *.tar.gz *.AppImage *.deb *.rpm > SHA256SUMS
           )
       - name: Publish versioned downloads before advertising them
         env:
@@ -135,11 +135,11 @@ jobs:
             # Permit retrying a failed Pages deployment, never replacing assets.
             mkdir existing
             gh release download "$GITHUB_REF_NAME" --dir existing
-            for asset in release/*.zip release/*.tar.gz release/*.AppImage release/SHA256SUMS release/appcast.xml; do
+            for asset in release/*.zip release/*.tar.gz release/*.AppImage release/*.deb release/*.rpm release/SHA256SUMS release/appcast.xml; do
               cmp "$asset" "existing/$(basename "$asset")"
             done
           else
-            gh release create "$GITHUB_REF_NAME" release/*.zip release/*.tar.gz release/*.AppImage release/SHA256SUMS release/appcast.xml --verify-tag --generate-notes
+            gh release create "$GITHUB_REF_NAME" release/*.zip release/*.tar.gz release/*.AppImage release/*.deb release/*.rpm release/SHA256SUMS release/appcast.xml --verify-tag --generate-notes
           fi
       - name: Prepare update feed
         run: |

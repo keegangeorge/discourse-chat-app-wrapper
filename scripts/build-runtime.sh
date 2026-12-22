@@ -61,7 +61,7 @@ if [ "$platform" = macos ]; then
      [ "$(cat .runtime/chat-patch/hash)" = "$chat_runtime_hash" ] &&
      grep -q 'chatSession(origin' .runtime/runtime/bridge.js &&
      grep -q 'chatResetUndo()' .runtime/runtime/bridge.js &&
-     grep -q '!tjs.env.APPIMAGE' .runtime/runtime/bridge.js; then
+     grep -q "!tjs.exePath.startsWith('/usr/')" .runtime/runtime/bridge.js; then
     exit 0
   fi
   ensure_source
@@ -106,7 +106,7 @@ if [ -f .runtime/native/launcher-linux ] &&
    [ "$(cat .runtime/chat-patch/hash)" = "$chat_runtime_hash" ] &&
    grep -q 'chatSession(origin' .runtime/runtime/bridge.js &&
    grep -q 'chatResetUndo()' .runtime/runtime/bridge.js &&
-   grep -q '!tjs.env.APPIMAGE' .runtime/runtime/bridge.js; then
+   grep -q "!tjs.exePath.startsWith('/usr/')" .runtime/runtime/bridge.js; then
   exit 0
 fi
 ensure_source

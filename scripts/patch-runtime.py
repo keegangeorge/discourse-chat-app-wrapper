@@ -95,11 +95,16 @@ def patch_bridge(bridge_path):
     chatSession(origin, token = '', operation = 'check') { return ask('CHATSESSION', [one(origin), one(token), one(operation)].join(String.fromCharCode(9))); },
     chatClearSessions() { return ask('CHATCLEAR'); },
 """ + anchor)
-    desktop_old = '    if (IS_LINUX && haveInstancePipe) {'
-    desktop_new = '    if (IS_LINUX && haveInstancePipe && !tjs.env.APPIMAGE) {'
+    desktop_orig = '    if (IS_LINUX && haveInstancePipe) {'
+    desktop_prev = '    if (IS_LINUX && haveInstancePipe && !tjs.env.APPIMAGE) {'
+    desktop_new = "    if (IS_LINUX && haveInstancePipe && !tjs.env.APPIMAGE && !tjs.exePath.startsWith('/usr/')) {"
     if desktop_new not in text:
-        assert text.count(desktop_old) == 1
-        text = text.replace(desktop_old, desktop_new)
+        if desktop_prev in text:
+            assert text.count(desktop_prev) == 1
+            text = text.replace(desktop_prev, desktop_new)
+        else:
+            assert text.count(desktop_orig) == 1
+            text = text.replace(desktop_orig, desktop_new)
     bridge_path.write_text(text)
 
 

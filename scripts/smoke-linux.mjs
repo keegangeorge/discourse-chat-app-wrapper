@@ -100,8 +100,9 @@ async function runDriverSmoke(tempBase) {
 
 async function runBinarySmoke(tempBase, bin) {
   const isAppImage = bin.endsWith(".AppImage");
+  const isSystemInstalled = bin.startsWith("/usr/");
   const { env, dataHome, runtimeDir } = await makeTempEnv(
-    path.join(tempBase, isAppImage ? "appimage" : "binary")
+    path.join(tempBase, isAppImage ? "appimage" : isSystemInstalled ? "system" : "binary")
   );
   if (isAppImage) {
     env.APPIMAGE_EXTRACT_AND_RUN = "1";
@@ -142,9 +143,9 @@ async function runBinarySmoke(tempBase, bin) {
 
     // Allow first-run desktop registration (if enabled) to settle.
     await sleep(500);
-    if (isAppImage) {
+    if (isAppImage || isSystemInstalled) {
       const appsDir = path.join(dataHome, "applications");
-      if (await exists(appsDir)) {
+      if (isAppImage && (await exists(appsDir))) {
         const entries = await readdir(appsDir);
         for (const entry of entries) {
           const content = await readFile(path.join(appsDir, entry), "utf8");
@@ -154,7 +155,10 @@ async function runBinarySmoke(tempBase, bin) {
           );
         }
       }
-      assert.ok(!(await exists(desktopPath)), "AppImage should not auto-register .desktop");
+      assert.ok(
+        !(await exists(desktopPath)),
+        `${isAppImage ? "AppImage" : "System-installed package"} should not auto-register ${desktopPath}`
+      );
     } else {
       assert.ok(await exists(desktopPath), `Portable binary did not write ${desktopPath}`);
     }
